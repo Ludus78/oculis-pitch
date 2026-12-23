@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>PROJET OCULIS — Pitch TCG Cyclop × Rooftop</title>
+<meta property="og:title" content="PROJET OCULIS — Pitch TCG Cyclop × Rooftop" />
+<meta property="og:description" content="TCG PvP 1v1 & 2v2 intégré à Rooftop : plateau vivant Jumanji, Petit Œil central, phases variables (dont Temps Réel Pur) et boosters 3D." />
+<meta property="og:image" content="https://ludus78.github.io/oculis-pitch/assets/01_plateau_oculis.jpg" />
+<meta property="og:type" content="website" />
+<meta name="twitter:card" content="summary_large_image" />
+
+<style>
+  :root {
+    --bg: #17100D;
+    --bg-deep: #0E0907;
+    --card: #251A15;
+    --card-alt: #2E2019;
+    --dark-pill: #120C0A;
+    --border: #7A5A2B;
+    --gold: #E8BC60;
+    --gold-dark: #B68532;
+    --ivory: #F8F2E7;
+    --muted: #C7B8A3;
+    --amber: #F59E0B;
+    --cyan: #22D3EE;
+    --ruby: #F87171;
+    --emerald: #34D399;
+    --purple: #C084FC;
+    --font-title: Georgia, "Times New Roman", serif;
+    --font-body: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: var(--bg-deep);
+    color: var(--ivory);
+    font-family: var(--font-body);
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* Stage that centers and scales the 1280x720 16:9 canvas cleanly */
+  #stage {
+    position: fixed;
+    inset: 0 0 54px 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    background: radial-gradient(circle at 50% 40%, #241812 0%, #0E0907 75%);
+  }
+
+  #deck-viewport {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    transform-origin: center center;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.78), 0 0 0 1px rgba(232,188,96,0.28);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    width: 1280px;
+    height: 720px;
+    background: var(--bg);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(24px) scale(0.99);
+    transition: opacity 0.28s ease, transform 0.28s ease;
+    display: flex;
+    flex-direction: column;
+  }
+  .slide.active {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(0) scale(1);
+    z-index: 2;
+  }
+
+  /* Standard slide chrome */
+  .top-bar {
+    height: 5px;
+    width: 100%;
+    background: linear-gradient(90deg, var(--gold-dark), var(--gold), var(--gold-dark));
+    flex-shrink: 0;
+  }
+  .slide-inner {
+    flex: 1;
+    padding: 20px 56px 16px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .section-label {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2.2px;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 4px;
+  }
+  .slide-title {
+    font-family: var(--font-title);
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--ivory);
+    line-height: 1.18;
+    padding-bottom: 12px;
+    border-bottom: 1.5px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .slide-footer {
+    height: 36px;
+    padding: 0 56px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #8C7B68;
+    flex-shrink: 0;
+  }
+  .slide-footer .num {
+    color: var(--gold-dark);
+    font-weight: 700;
+  }
+
+  /* Reusable components */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card.alt { background: var(--card-alt); }
+  .card.dark { background: var(--dark-pill); border-color: #3D2D24; }
+  .card.top-accent::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 10px; right: 10px;
+    height: 4px;
+    background: var(--accent, var(--gold));
+    border-radius: 0 0 4px 4px;
+  }
+  .card.left-accent::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 10px; bottom: 10px;
+    width: 5px;
+    background: var(--accent, var(--gold));
+    border-radius: 0 4px 4px 0;
+  }
+
+  .img-frame {
+    border-radius: 10px;
+    border: 2px solid var(--gold-dark);
+    background: var(--dark-pill);
+    padding: 4px;
+    overflow: hidden;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+  }
+  .img-frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 6px;
+  }
+
+  ul.clean {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  ul.clean li {
+    font-size: 14px;
+    line-height: 1.38;
+    color: var(--muted);
+    padding-left: 16px;
+    position: relative;
+  }
+  ul.clean li::before {
+    content: "▸";
+    position: absolute;
+    left: 0;
+    color: var(--accent, var(--gold));
+    font-weight: 700;
+  }
+
+  /* Slide 1 Hero */
+  .hero-slide {
+    background: #120B08;
+  }
+  .hero-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .hero-top-pills {
+    position: absolute;
+    top: 36px;
+    left: 52px;
+    right: 52px;
+    display: flex;
+    justify-content: space-between;
+    z-index: 2;
+  }
+  .pill {
+    background: rgba(20, 13, 10, 0.86);
+    border: 1.5px solid var(--gold);
+    border-radius: 999px;
+    padding: 9px 22px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.8px;
+    color: var(--gold);
+    backdrop-filter: blur(6px);
+  }
+  .pill.subtle {
+    border-color: var(--border);
+    color: var(--ivory);
+  }
+  .hero-bottom {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 232px;
+    background: rgba(18, 11, 8, 0.88);
+    border-top: 3px solid var(--gold);
+    padding: 24px 60px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    z-index: 2;
+    backdrop-filter: blur(6px);
+  }
+  .hero-bottom h1 {
+    font-family: var(--font-title);
+    font-size: 54px;
+    color: var(--gold);
+    letter-spacing: 1.5px;
+    margin-bottom: 10px;
+  }
+  .hero-bottom .lead {
+    font-size: 21px;
+    color: var(--ivory);
+    margin-bottom: 12px;
+  }
+  .hero-bottom .sub {
+    font-size: 15px;
+    color: var(--muted);
+  }
+
+  /* Grid helpers */
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 26px; }
+  .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+
+  /* Bottom navigation bar */
+  #controls {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    height: 54px;
+    background: #120B08;
+    border-top: 1px solid rgba(232,188,96,0.28);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    z-index: 20;
+    gap: 12px;
+  }
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .brand-mini {
+    font-family: var(--font-title);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--gold);
+    letter-spacing: 1px;
+  }
+  button.btn {
+    background: var(--card);
+    color: var(--ivory);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    font-family: var(--font-body);
+  }
+  button.btn:hover { background: var(--card-alt); border-color: var(--gold); }
+  button.btn:active { transform: scale(0.97); }
+  button.btn.primary {
+    background: linear-gradient(180deg, #D9A74A, #A87624);
+    color: #17100D;
+    border-color: var(--gold);
+  }
+  #slide-counter {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--gold);
+    min-width: 66px;
+    text-align: center;
+  }
+  #progress-dots {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: #463529;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    padding: 0;
+  }
+  .dot.active {
+    width: 24px;
+    background: var(--gold);
+  }
+
+  /* Overview Grid Overlay */
+  #overview {
+    position: fixed;
+    inset: 0 0 54px 0;
+    background: rgba(14, 9, 7, 0.96);
+    z-index: 15;
+    display: none;
+    overflow-y: auto;
+    padding: 28px 36px;
+  }
+  #overview.open { display: block; }
+  #overview h2 {
+    font-family: var(--font-title);
+    color: var(--gold);
+    font-size: 22px;
+    margin-bottom: 18px;
+  }
+  .overview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+  }
+  .ov-item {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .ov-item:hover, .ov-item.active {
+    border-color: var(--gold);
+    transform: translateY(-2px);
+    background: var(--card-alt);
+  }
+  .ov-num {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--gold);
+    letter-spacing: 1.5px;
+    margin-bottom: 4px;
+  }
+  .ov-title {
+    font-family: var(--font-title);
+    font-size: 15px;
+    color: var(--ivory);
+  }
+
+  /* Mobile hint */
+  @media (max-width: 720px) {
+    .brand-mini, #progress-dots, .hide-sm { display: none; }
+    #controls { padding: 0 10px; }
+    button.btn { padding: 7px 11px; font-size: 12px; }
+  }
+
+  /* Clean Print / PDF export */
+  @media print {
+    @page { size: 1280px 720px landscape; margin: 0; }
+    html, body { overflow: visible; background: var(--bg); }
+    #controls, #overview { display: none !important; }
+    #stage { position: static; padding: 0; display: block; background: none; }
+    #deck-viewport {
+      width: 1280px !important;
+      height: auto !important;
+      transform: none !important;
+      box-shadow: none;
+      border-radius: 0;
+      overflow: visible;
+    }
+    .slide {
+      position: relative !important;
+      opacity: 1 !important;
+      transform: none !important;
+      page-break-after: always;
+      break-after: page;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="deck-viewport">
+
+    <!-- ==================== SLIDE 1 ==================== -->
+    <section class="slide hero-slide active" data-title="Couverture — Projet OCULIS">
+      <img class="hero-bg" src="./assets/01_plateau_oculis.jpg" alt="Plateau de jeu OCULIS" />
+      <div class="hero-top-pills">
+        <div class="pill">CYCLOP STUDIO × ROOFTOP</div>
+        <div class="pill subtle">DOCUMENT DE CONCEPTION</div>
+      </div>
+      <div class="hero-bottom">
+        <h1>PROJET OCULIS</h1>
+        <div class="lead">Le TCG PvP nerveux (1v1 &amp; 2v2) intégré à Rooftop — mix Jumanji, Hearthstone &amp; Magic</div>
+        <div class="sub">Un plateau vivant &nbsp;•&nbsp; Un Petit Œil central à attaquer &nbsp;•&nbsp; Des phases variables (dont Temps Réel Pur) &nbsp;•&nbsp; Ouverture de boosters virale</div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2 ==================== -->
+    <section class="slide" data-title="01 · Vision & Positionnement">
+      <div class="top-bar"></div>
+      <div class="slide-inner">
+        <div class="section-label">01 · Vision &amp; Positionnement</div>
+        <div class="slide-title">Un TCG PvP pensé comme moteur social &amp; viral de Rooftop</div>
+
+        <div class="grid-3" style="margin-bottom:24px;">
+          <div class="card top-accent" style="--accent:var(--cyan);">
+            <div style="font-family:var(--font-title);font-size:38px;font-weight:700;color:var(--cyan);margin-bottom:6px;">1v1 &amp; 2v2</div>
+            <div style="font-size:16px;font-weight:700;margin-bottom:8px;">Cœur PvP compétitif &amp; social</div>
+            <div style="font-size:13.5px;color:var(--muted);line-height:1.4;">Lancement en 1 clic depuis un salon vocal Rooftop (comme Out 4 Blood / Werewolf)</div>
+          </div>
+          <div class="card top-accent" style="--accent:var(--amber);">
+            <div style="font-family:var(--font-title);font-size:38px;font-weight:700;color:var(--amber);margin-bottom:6px;">5 à 7 min</div>
+            <div style="font-size:16px;font-weight:700;margin-bottom:8px;">Parties rapides en BO3 Manches</div>
+            <div style="font-size:13.5px;color:var(--muted);line-height:1.4;">Premier camp à 2 Éclats d'Iris — idéal entre deux games ou en discutant en vocal</div>
+          </div>
+          <div class="card top-accent" style="--accent:var(--emerald);">
+            <div style="font-family:var(--font-title);font-size:38px;font-weight:700;color:var(--emerald);margin-bottom:6px;">100 % F2P</div>
+            <div style="font-size:16px;font-weight:700;margin-bottom:8px;">Boosters généreux, zéro Pay-to-Win</div>
+            <div style="font-size:13.5px;color:var(--muted);line-height:1.4;">Cartes faciles à obtenir (booster quotidien + craft), monétisation 100 % cosmétique</div>
+          </div>
+        </div>
+
+        <div style="font-size:13px;font-weight:700;letter-spacing:1.8px;color:var(--gold);margin-bottom:12px;">L'ADN DU JEU : LE MEILLEUR DE TROIS UNIVERS</div>
+        <div class="grid-3" style="flex:1;">
+          <div class="card alt left-accent" style="--accent:var(--amber);">
+            <div style="font-family:var(--font-title);font-size:22px;font-weight:700;color:var(--amber);margin-bottom:3px;">JUMANJI</div>
+            <div style="font-size:13.5px;font-weight:700;margin-bottom:12px;">Plateau vivant &amp; imprévisible</div>
+            <ul class="clean" style="--accent:var(--amber);">
+              <li>Coffret de bois sculpté qui s'anime au centre</li>
+              <li>Roue d'épreuves variables à chaque manche</li>
+              <li>Reliques ancrées qui transforment le terrain</li>
+            </ul>
+          </div>
+          <div class="card alt left-accent" style="--accent:var(--ruby);">
+            <div style="font-family:var(--font-title);font-size:22px;font-weight:700;color:var(--ruby);margin-bottom:3px;">HEARTHSTONE</div>
+            <div style="font-size:13.5px;font-weight:700;margin-bottom:12px;">Plaisir tactile &amp; spectacle</div>
+            <ul class="clean" style="--accent:var(--ruby);">
+              <li>Mana automatique (zéro mana-screw)</li>
+              <li>Animations explosives : slam, hit-stop, screen-shake</li>
+              <li>Rituel d'ouverture de boosters ultra satisfaisant</li>
+            </ul>
+          </div>
+          <div class="card alt left-accent" style="--accent:var(--purple);">
+            <div style="font-family:var(--font-title);font-size:22px;font-weight:700;color:var(--purple);margin-bottom:3px;">MAGIC</div>
+            <div style="font-size:13.5px;font-weight:700;margin-bottom:12px;">Profondeur &amp; coups bas PvP</div>
+            <ul class="clean" style="--accent:var(--purple);">
+              <li>5 factions (Iris) • Decks nerveux de 20 cartes (2 Iris max)</li>
+              <li>Gestion de main stratégique sur 3 manches</li>
+              <li>Pièges, sabotages &amp; défenses posées sur l'Œil</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>OCULIS (Nom de code) • Concept TCG Cyclop × Rooftop</span><span class="num">2 / 10</span></div>
+    </section>
+
+    <!-- ==================== SLIDE 3 ==================== -->
+    <section class="slide" data-title="02 · Le Plateau & Petit Œil Central">
+      <div class="top-bar"></div>
+      <div class="slide-inner">
+        <div class="section-label">02 · Le Plateau de Jeu</div>
+        <div class="slide-title">Un seul Petit Œil au centre du plateau : tous les camps l'attaquent</div>
+
+        <div style="display:grid;grid-template-columns:1.62fr 1fr;gap:24px;flex:1;min-height:0;">
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="img-frame" style="height:408px;">
+              <img src="./assets/01_plateau_oculis.jpg" alt="Plateau Jumanji OCULIS" />
+            </div>
+            <div class="card alt" style="border-color:var(--gold-dark);padding:13px 18px;">
+              <div style="font-size:13.5px;font-weight:700;color:var(--gold);margin-bottom:4px;">Objectif d'une manche</div>
+              <div style="font-size:13.5px;color:var(--ivory);line-height:1.38;">Accumuler le plus d'impact sur le Petit Œil à travers les 3 épreuves pour briser son sceau et remporter <strong>1 Éclat d'Iris</strong> (premier à 2 Éclats gagne la partie).</div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+            <div class="card left-accent" style="--accent:var(--gold);padding:14px 18px;">
+              <div style="display:flex;gap:10px;align-items:baseline;margin-bottom:5px;">
+                <span style="font-family:var(--font-title);font-size:18px;font-weight:700;color:var(--gold);">01</span>
+                <span style="font-size:15.5px;font-weight:700;">Le Petit Œil Central</span>
+              </div>
+              <div style="font-size:13px;color:var(--muted);line-height:1.38;">Point focal vivant : il suit le curseur du regard, grimace sur les coups critiques et change de forme à chaque manche.</div>
+            </div>
+            <div class="card left-accent" style="--accent:var(--amber);padding:14px 18px;">
+              <div style="display:flex;gap:10px;align-items:baseline;margin-bottom:5px;">
+                <span style="font-family:var(--font-title);font-size:18px;font-weight:700;color:var(--amber);">02</span>
+                <span style="font-size:15.5px;font-weight:700;">Anneau Jumanji Rotatif</span>
+              </div>
+              <div style="font-size:13px;color:var(--muted);line-height:1.38;">Tourne en 3D en début de manche pour révéler les 3 épreuves (Ruse, Temps Réel, Climax) visibles dès le départ.</div>
+            </div>
+            <div class="card left-accent" style="--accent:var(--cyan);padding:14px 18px;">
+              <div style="display:flex;gap:10px;align-items:baseline;margin-bottom:5px;">
+                <span style="font-family:var(--font-title);font-size:18px;font-weight:700;color:var(--cyan);">03</span>
+                <span style="font-size:15.5px;font-weight:700;">Emplacements 1v1 &amp; 2v2</span>
+              </div>
+              <div style="font-size:13px;color:var(--muted);line-height:1.38;">4 slots créatures par joueur + 2 slots de Reliques Jumanji (Ancrées) qui restent actives d'une manche à l'autre.</div>
+            </div>
+            <div class="card left-accent" style="--accent:var(--purple);padding:14px 18px;">
+              <div style="display:flex;gap:10px;align-items:baseline;margin-bottom:5px;">
+                <span style="font-family:var(--font-title);font-size:18px;font-weight:700;color:var(--purple);">04</span>
+                <span style="font-size:15.5px;font-weight:700;">Sabotage &amp; Défense de l'Œil</span>
+              </div>
+              <div style="font-size:13px;color:var(--muted);line-height:1.38;">On ne joue pas chacun dans son coin : pièges, boucliers directionnels sur l'Œil et sorts contre le camp adverse.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>OCULIS (Nom de code) • Concept TCG Cyclop × Rooftop</span><span class="num">3 / 10</span></div>
+    </section>
+
+    <!-- ==================== SLIDE 4 ==================== -->
+    <section class="slide" data-title="03 · La Mascotte : 3 Visages du Petit Œil">
+      <div class="top-bar"></div>
+      <div class="slide-inner">
+        <div class="section-label">03 · Mascotte &amp; Rythme BO3</div>
+        <div class="slide-title">Le Petit Œil évolue à chaque manche (montée en puissance)</div>
+
+        <div style="display:grid;grid-template-columns:228px 1fr 228px;gap:18px;margin-bottom:16px;height:376px;">
+          <div class="card alt top-accent" style="--accent:var(--gold);padding:16px;">
+            <div style="font-family:var(--font-title);font-size:17px;font-weight:700;color:var(--gold);margin-bottom:14px;line-height:1.2;">MASCOTTE<br/>VIVANTE</div>
+            <ul class="clean" style="--accent:var(--gold);gap:12px;">
+              <li style="font-size:13px;">Suit la souris / le doigt du regard</li>
+              <li style="font-size:13px;">Ricane sur les faux départs en Phase 2</li>
+              <li style="font-size:13px;">Yeux en étoiles sur une Légendaire</li>
+              <li style="font-size:13px;">Skins cosmétiques (Dragon, Sakura, Galaxie...)</li>
+            </ul>
+          </div>
+          <div class="img-frame" style="height:376px;">
+            <img src="./assets/02_petit_oeil_3_formes.jpg" alt="Les 3 formes du Petit Œil" />
+          </div>
+          <div class="card alt top-accent" style="--accent:var(--purple);padding:16px;">
+            <div style="font-family:var(--font-title);font-size:17px;font-weight:700;color:var(--purple);margin-bottom:14px;line-height:1.2;">BATTEMENT<br/>DE PAUPIÈRE</div>
+            <ul class="clean" style="--accent:var(--purple);gap:12px;">
+              <li style="font-size:13px;">Entre 2 manches : le terrain est nettoyé</li>
+              <li style="font-size:13px;">Les Reliques Ancrées restent en jeu</li>
+              <li style="font-size:13px;">Tu gardes ta main + pioches 3 cartes</li>
+              <li style="font-size:13px;">Vrai dilemme : tout jouer M1 ou garder pour M2/M3 ?</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="grid-3" style="flex:1;">
+          <div class="card top-accent" style="--accent:var(--emerald);padding:14px 18px;">
+            <div style="font-size:13.5px;font-weight:700;color:var(--emerald);margin-bottom:4px;">MANCHE 1 · L'ŒIL CURIEUX</div>
+            <div style="font-size:15px;font-weight:700;margin-bottom:6px;">Mana : 3 → 4 → 6</div>
+            <div style="font-size:12.5px;color:var(--muted);line-height:1.35;">Ambiance bois &amp; mousse, tempo rapide, pose des premières Reliques Ancrées.</div>
+          </div>
+          <div class="card top-accent" style="--accent:var(--ruby);padding:14px 18px;">
+            <div style="font-size:13.5px;font-weight:700;color:var(--ruby);margin-bottom:4px;">MANCHE 2 · L'ŒIL FURIEUX</div>
+            <div style="font-size:15px;font-weight:700;margin-bottom:6px;">Mana : 5 → 6 → 8</div>
+            <div style="font-size:12.5px;color:var(--muted);line-height:1.35;">Lave &amp; fissures runiques, premiers gros combos, pression pour conclure 2–0.</div>
+          </div>
+          <div class="card top-accent" style="--accent:var(--purple);padding:14px 18px;">
+            <div style="font-size:13.5px;font-weight:700;color:var(--purple);margin-bottom:4px;">MANCHE 3 · L'ŒIL ASTRAL</div>
+            <div style="font-size:15px;font-weight:700;margin-bottom:6px;">Mana : 7 → 8 → 10</div>
+            <div style="font-size:12.5px;color:var(--muted);line-height:1.35;">Tie-breaker 1–1 : halo cosmique, musique épique, finishers Légendaires !</div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>OCULIS (Nom de code) • Concept TCG Cyclop × Rooftop</span><span class="num">4 / 10</span></div>
+    </section>
+
+    <!-- ==================== SLIDE 5 ==================== -->
+    <section class="slide" data-title="04 · La Roue Jumanji : 3 Slots d'Épreuves">
+      <div class="top-bar"></div>
+      <div class="slide-inner">
+        <div class="section-label">04 · Boucle de Jeu &amp; Phases</div>
+        <div class="slide-title">La Roue Jumanji tire 3 Épreuves variables par manche</div>
+
+        <div class="card alt" style="border-color:var(--gold-dark);padding:10px 18px;text-align:center;margin-bottom:16px;font-size:14px;font-weight:700;color:var(--gold);">
+          Les 3 épreuves de la manche sont révélées dès le départ (5 s de lecture / concertation en vocal) : rejouabilité Jumanji + stratégie maîtrisée !
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 24px 1fr 24px 1fr;gap:8px;flex:1;align-items:stretch;">
+          <!-- Slot 1 -->
+          <div class="card top-accent" style="--accent:var(--amber);display:flex;flex-direction:column;gap:8px;padding:16px;">
+            <div style="font-size:12px;font-weight:700;letter-spacing:1.5px;color:var(--amber);">SLOT 1</div>
+            <div style="font-family:var(--font-title);font-size:22px;font-weight:700;">RUSE &amp; BLUFF</div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">Contrainte tactique (+3 dégâts + bonus)</div>
+            <div class="card dark" style="padding:9px 12px;"><div style="font-size:13px;font-weight:700;color:var(--amber);margin-bottom:2px;">Le Plus Petit (Iconique)</div><div style="font-size:11.5px;line-height:1.32;">Pose secrète face cachée : la plus petite valeur passe, la trop grosse est pétrifiée.</div></div>
+            <div class="card dark" style="padding:9px 12px;"><div style="font-size:13px;font-weight:700;color:var(--amber);margin-bottom:2px;">Le Miroir</div><div style="font-size:11.5px;line-height:1.32;">Attaque et PV sont inversés sur toute la manche.</div></div>
+            <div class="card dark" style="padding:9px 12px;"><div style="font-size:13px;font-weight:700;color:var(--amber);margin-bottom:2px;">Le Sacrifice</div><div style="font-size:11.5px;line-height:1.32;">Défausser 1 carte de sa main pour doubler sa carte active.</div></div>
+            <div class="card dark" style="padding:9px 12px;"><div style="font-size:13px;font-weight:700;color:var(--amber);margin-bottom:2px;">Paire Runique</div><div style="font-size:11.5px;line-height:1.32;">Jouer 2 cartes de même Iris ou même coût = +4 dégâts bonus.</div></div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--gold);">▸</div>
+
+          <!-- Slot 2 -->
+          <div class="card top-accent" style="--accent:var(--cyan);display:flex;flex-direction:column;gap:8px;padding:16px;">
+            <div style="font-size:12px;font-weight:700;letter-spacing:1.5px;color:var(--cyan);">SLOT 2</div>
+            <div style="font-family:var(--font-title);font-size:22px;font-weight:700;">TEMPS RÉEL PUR</div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">Réflexe pur + Initiative en Phase 3</div>
+            <div class="card dark" style="padding:9px 12px;"><div style="font-size:13px;font-weight:700;color:var(--cyan);margin-bottom:2px;">Le Clignement / Flash (Iconique)</div><div style="font-size:11.5px;line-height:1.32;">Tension 2–3 s (faux départ = gel + rire de l'Œil), puis FLASH : 1er qui claque gagne !</div></div>
+            <div class="card dark" style="padding:9px 12px;"><div style="font-size:13px;font-weight:700;color:var(--cyan);margin-bottom:2px;">Cible Mouvante</div><div style="font-size:11.5px;line-height:1.32;">Une Rune tourne autour de l'Œil : lâcher sa carte dessus double son effet.</div></div>
+            <div class="card dark" style="padding:9px 12px;"><div style="font-size:13px;font-weight:700;color:var(--cyan);margin-bottom:2px;">Rafale (Blitz 5 s)</div><div style="font-size:11.5px;line-height:1.32;">Chrono fou de 5 secondes pour poser un max de petites cartes.</div></div>
+            <div class="card dark" style="padding:9px 12px;"><div style="font-size:13px;font-weight:700;color:var(--cyan);margin-bottom:2px;">Relais Duo (2v2)</div><div style="font-size:11.5px;line-height:1.32;">Les 2 alliés doivent claquer leur carte à la suite le plus vite possible.</div></div>
+            <div style="font-size:10.5px;font-style:italic;color:var(--cyan);text-align:center;margin-top:auto;">Anti-spam : la carte jetée est vraiment jouée • Anti-lag local PC/Mobile</div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--gold);">▸</div>
+
+          <!-- Slot 3 -->
+          <div class="card top-accent" style="--accent:var(--ruby);display:flex;flex-direction:column;gap:8px;padding:16px;">
+            <div style="font-size:12px;font-weight:700;letter-spacing:1.5px;color:var(--ruby);">SLOT 3</div>
+            <div style="font-family:var(--font-title);font-size:22px;font-weight:700;">CLIMAX &amp; COMBOS</div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">Résolution explosive de la manche (25 s)</div>
+            <div class="card dark" style="padding:9px 12px;"><div style="font-size:13px;font-weight:700;color:var(--ruby);margin-bottom:2px;">Max DPS (Iconique)</div><div style="font-size:11.5px;line-height:1.32;">L'Œil est vulnérable : salve libre de combos, buffs et finishers Légendaires.</div></div>
+            <div class="card dark" style="padding:9px 12px;"><div style="font-size:13px;font-weight:700;color:var(--ruby);margin-bottom:2px;">Le Juste Coup (Blackjack)</div><div style="font-size:11.5px;line-height:1.32;">Atteindre la cible (ex : 12 ou 22) sans dépasser — sinon retour de flamme !</div></div>
+            <div class="card dark" style="padding:9px 12px;"><div style="font-size:13px;font-weight:700;color:var(--ruby);margin-bottom:2px;">Duel de Titans</div><div style="font-size:11.5px;line-height:1.32;">1 seule créature Championne absorbe tous les buffs et charge l'Œil.</div></div>
+            <div class="card dark" style="padding:9px 12px;"><div style="font-size:13px;font-weight:700;color:var(--ruby);margin-bottom:2px;">Surcharge Astrale</div><div style="font-size:11.5px;line-height:1.32;">Tous les Sorts lancés en Phase 3 ont leurs effets doublés.</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>OCULIS (Nom de code) • Concept TCG Cyclop × Rooftop</span><span class="num">5 / 10</span></div>
+    </section>
+
+    <!-- ==================== SLIDE 6 ==================== -->
+    <section class="slide" data-title="05 · PvP 1v1 & La Killer Feature 2v2">
+      <div class="top-bar"></div>
+      <div class="slide-inner">
+        <div class="section-label">05 · PvP 1v1 &amp; Social 2v2</div>
+        <div class="slide-title">Zéro « solitaire » : coups bas PvP &amp; synergies explosives en vocal</div>
+
+        <div class="grid-2" style="flex:1;">
+          <div class="card top-accent" style="--accent:var(--ruby);display:flex;flex-direction:column;gap:12px;">
+            <div style="font-family:var(--font-title);font-size:21px;font-weight:700;color:var(--ruby);">POURQUOI ÇA RESTE 100 % PVP</div>
+            <div style="font-size:13.5px;color:var(--muted);">Même avec un Petit Œil central, l'affrontement direct est permanent :</div>
+            <div class="card dark left-accent" style="--accent:var(--ruby);padding:12px 16px;border-color:#4A2C2A;">
+              <div style="font-size:14px;font-weight:700;margin-bottom:3px;">Un seul vainqueur par épreuve (P1 &amp; P2)</div>
+              <div style="font-size:12.5px;color:var(--muted);">Battre l'adversaire te donne le bonus ET contre ou pétrifie directement sa carte.</div>
+            </div>
+            <div class="card dark left-accent" style="--accent:var(--ruby);padding:12px 16px;border-color:#4A2C2A;">
+              <div style="font-size:14px;font-weight:700;margin-bottom:3px;">Pièges &amp; Boucliers sur le Petit Œil</div>
+              <div style="font-size:12.5px;color:var(--muted);">Ex : « Paupière de Pierre » réduit de 50 % la prochaine attaque adverse sur l'Œil.</div>
+            </div>
+            <div class="card dark left-accent" style="--accent:var(--ruby);padding:12px 16px;border-color:#4A2C2A;">
+              <div style="font-size:14px;font-weight:700;margin-bottom:3px;">Le coup bas culte du « Juste Coup »</div>
+              <div style="font-size:12.5px;color:var(--muted);">L'ennemi est à 14/15 ? Lance un sort « +3 Attaque » sur SA créature pour le faire dépasser !</div>
+            </div>
+            <div class="card dark left-accent" style="--accent:var(--ruby);padding:12px 16px;border-color:#4A2C2A;">
+              <div style="font-size:14px;font-weight:700;margin-bottom:3px;">Mind-game de main sur 3 manches</div>
+              <div style="font-size:12.5px;color:var(--muted);">Faut-il lâcher sa Légendaire pour sécuriser la M1 ou tendre un piège en M2/M3 ?</div>
+            </div>
+          </div>
+
+          <div class="card top-accent" style="--accent:var(--cyan);display:flex;flex-direction:column;gap:12px;">
+            <div style="font-family:var(--font-title);font-size:21px;font-weight:700;color:var(--cyan);">LA KILLER FEATURE : LE 2v2 EN VOCAL</div>
+            <div style="font-size:13.5px;color:var(--muted);">Conçu sur mesure pour les groupes d'amis sur Rooftop :</div>
+            <div class="card dark left-accent" style="--accent:var(--cyan);padding:12px 16px;border-color:#25464F;">
+              <div style="font-size:14px;font-weight:700;margin-bottom:3px;">Mana individuel, Score d'équipe partagé</div>
+              <div style="font-size:12.5px;color:var(--muted);">Chacun gère sa main sans friction, tous les dégâts sur l'Œil s'additionnent.</div>
+            </div>
+            <div class="card dark left-accent" style="--accent:var(--cyan);padding:12px 16px;border-color:#25464F;">
+              <div style="font-size:14px;font-weight:700;margin-bottom:3px;">Combos croisés entre coéquipiers</div>
+              <div style="font-size:12.5px;color:var(--muted);">Allié A pose « Marque de l'Iris (×2) » → Allié B envoie son Marteau du Cyclope !</div>
+            </div>
+            <div class="card dark left-accent" style="--accent:var(--cyan);padding:12px 16px;border-color:#25464F;">
+              <div style="font-size:14px;font-weight:700;margin-bottom:3px;">Coordination Phase 1 &amp; Phase 2</div>
+              <div style="font-size:12.5px;color:var(--muted);">Somme des coûts en P1 (« Prends un 1 mana, j'envoie un 2 ! ») + Relais Duo en P2.</div>
+            </div>
+            <div class="card dark left-accent" style="--accent:var(--cyan);padding:12px 16px;border-color:#25464F;">
+              <div style="font-size:14px;font-weight:700;margin-bottom:3px;">Main alliée visible + 4 Pings rapides</div>
+              <div style="font-size:12.5px;color:var(--muted);">Même hors vocal : « Je prends P1 », « Combo prêt », « Buff-moi ! », « Sabotage ! ».</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>OCULIS (Nom de code) • Concept TCG Cyclop × Rooftop</span><span class="num">6 / 10</span></div>
+    </section>
+
+    <!-- ==================== SLIDE 7 ==================== -->
+    <section class="slide" data-title="06 · Deckbuilding & Les 5 Iris">
+      <div class="top-bar"></div>
+      <div class="slide-inner">
+        <div class="section-label">06 · Deckbuilding &amp; Factions</div>
+        <div class="slide-title">Decks nerveux de 20 cartes (2 copies max • 2 Iris max)</div>
+
+        <div class="grid-5" style="margin-bottom:18px;flex:1;">
+          <div class="card top-accent" style="--accent:var(--amber);display:flex;flex-direction:column;align-items:center;text-align:center;">
+            <div style="width:54px;height:54px;border-radius:50%;background:var(--amber);border:2px solid var(--ivory);margin:6px 0 12px;box-shadow:0 0 18px rgba(245,158,11,0.45);"></div>
+            <div style="font-family:var(--font-title);font-size:19px;font-weight:700;color:var(--amber);">AMBRE</div>
+            <div style="font-size:11px;font-weight:700;letter-spacing:1.8px;color:var(--muted);margin-bottom:12px;">RUINES</div>
+            <div style="border:1px solid var(--amber);background:var(--dark-pill);border-radius:999px;padding:4px 14px;font-size:11.5px;font-weight:700;margin-bottom:14px;">Phase 1 · Ruse</div>
+            <div style="font-size:12.5px;color:var(--muted);line-height:1.4;margin-bottom:auto;">Petites créatures furtives, boucliers de pierre et Reliques durables.</div>
+            <div style="font-size:11px;font-style:italic;color:var(--gold);margin-top:10px;">Ex : Scarabée de Poche (1) · Paupière de Pierre</div>
+          </div>
+
+          <div class="card top-accent" style="--accent:var(--cyan);display:flex;flex-direction:column;align-items:center;text-align:center;">
+            <div style="width:54px;height:54px;border-radius:50%;background:var(--cyan);border:2px solid var(--ivory);margin:6px 0 12px;box-shadow:0 0 18px rgba(34,211,238,0.45);"></div>
+            <div style="font-family:var(--font-title);font-size:19px;font-weight:700;color:var(--cyan);">CYAN</div>
+            <div style="font-size:11px;font-weight:700;letter-spacing:1.8px;color:var(--muted);margin-bottom:12px;">TEMPÊTE</div>
+            <div style="border:1px solid var(--cyan);background:var(--dark-pill);border-radius:999px;padding:4px 14px;font-size:11.5px;font-weight:700;margin-bottom:14px;">Phase 2 · Vitesse</div>
+            <div style="font-size:12.5px;color:var(--muted);line-height:1.4;margin-bottom:auto;">Sorts Éclair, pioche rapide, tempo et contrôle d'initiative.</div>
+            <div style="font-size:11px;font-style:italic;color:var(--gold);margin-top:10px;">Ex : Clignement Fulgurant · Zéphyr (Lég.)</div>
+          </div>
+
+          <div class="card top-accent" style="--accent:var(--ruby);display:flex;flex-direction:column;align-items:center;text-align:center;">
+            <div style="width:54px;height:54px;border-radius:50%;background:var(--ruby);border:2px solid var(--ivory);margin:6px 0 12px;box-shadow:0 0 18px rgba(248,113,113,0.45);"></div>
+            <div style="font-family:var(--font-title);font-size:19px;font-weight:700;color:var(--ruby);">RUBIS</div>
+            <div style="font-size:11px;font-weight:700;letter-spacing:1.8px;color:var(--muted);margin-bottom:12px;">BRAISE</div>
+            <div style="border:1px solid var(--ruby);background:var(--dark-pill);border-radius:999px;padding:4px 14px;font-size:11.5px;font-weight:700;margin-bottom:14px;">Phase 3 · Max DPS</div>
+            <div style="font-size:12.5px;color:var(--muted);line-height:1.4;margin-bottom:auto;">Dégâts bruts, surcharge, coups critiques et finishers explosifs.</div>
+            <div style="font-size:11px;font-style:italic;color:var(--gold);margin-top:10px;">Ex : Marteau du Cyclope · Ignis (Lég.)</div>
+          </div>
+
+          <div class="card top-accent" style="--accent:var(--emerald);display:flex;flex-direction:column;align-items:center;text-align:center;">
+            <div style="width:54px;height:54px;border-radius:50%;background:var(--emerald);border:2px solid var(--ivory);margin:6px 0 12px;box-shadow:0 0 18px rgba(52,211,153,0.45);"></div>
+            <div style="font-family:var(--font-title);font-size:19px;font-weight:700;color:var(--emerald);">ÉMERAUDE</div>
+            <div style="font-size:11px;font-weight:700;letter-spacing:1.8px;color:var(--muted);margin-bottom:12px;">JUNGLE</div>
+            <div style="border:1px solid var(--emerald);background:var(--dark-pill);border-radius:999px;padding:4px 14px;font-size:11.5px;font-weight:700;margin-bottom:14px;">Meute &amp; 2v2</div>
+            <div style="font-size:12.5px;color:var(--muted);line-height:1.4;margin-bottom:auto;">Nuées de créatures, buffs partagés avec son allié, montée M1→M3.</div>
+            <div style="font-size:11px;font-style:italic;color:var(--gold);margin-top:10px;">Ex : Luciole de Jumanji · Sylva (Lég.)</div>
+          </div>
+
+          <div class="card top-accent" style="--accent:var(--purple);display:flex;flex-direction:column;align-items:center;text-align:center;">
+            <div style="width:54px;height:54px;border-radius:50%;background:var(--purple);border:2px solid var(--ivory);margin:6px 0 12px;box-shadow:0 0 18px rgba(192,132,252,0.45);"></div>
+            <div style="font-family:var(--font-title);font-size:19px;font-weight:700;color:var(--purple);">POURPRE</div>
+            <div style="font-size:11px;font-weight:700;letter-spacing:1.8px;color:var(--muted);margin-bottom:12px;">ASTRAL</div>
+            <div style="border:1px solid var(--purple);background:var(--dark-pill);border-radius:999px;padding:4px 14px;font-size:11.5px;font-weight:700;margin-bottom:14px;">Sabotage PvP</div>
+            <div style="font-size:12.5px;color:var(--muted);line-height:1.4;margin-bottom:auto;">Magie de l'Œil, vols de buffs, copies de sorts et multiplicateurs ×2.</div>
+            <div style="font-size:11px;font-style:italic;color:var(--gold);margin-top:10px;">Ex : Marque de l'Iris · Nyx (Lég.)</div>
+          </div>
+        </div>
+
+        <div class="card alt" style="border-color:var(--gold-dark);padding:14px 18px;">
+          <div style="font-size:12px;font-weight:700;letter-spacing:1.4px;color:var(--gold);margin-bottom:10px;">5 MOTS-CLÉS FONDATEURS (SET PROTOTYPE DE 25 CARTES DÉJÀ CONÇU)</div>
+          <div class="grid-5" style="gap:12px;">
+            <div class="card dark" style="border-color:var(--amber);text-align:center;padding:9px 10px;"><div style="font-size:13px;font-weight:700;color:var(--amber);margin-bottom:3px;">FURTIF</div><div style="font-size:11.5px;line-height:1.3;">Coûte -1 en P1<br/>(non pétrifiable)</div></div>
+            <div class="card dark" style="border-color:var(--cyan);text-align:center;padding:9px 10px;"><div style="font-size:13px;font-weight:700;color:var(--cyan);margin-bottom:3px;">ÉCLAIR</div><div style="font-size:11.5px;line-height:1.3;">Effet bonus en<br/>Phase 2 Temps Réel</div></div>
+            <div class="card dark" style="border-color:var(--ruby);text-align:center;padding:9px 10px;"><div style="font-size:13px;font-weight:700;color:var(--ruby);margin-bottom:3px;">SURCHARGE</div><div style="font-size:11.5px;line-height:1.3;">Effet ×2 en P3 si<br/>2+ cartes jouées</div></div>
+            <div class="card dark" style="border-color:var(--emerald);text-align:center;padding:9px 10px;"><div style="font-size:13px;font-weight:700;color:var(--emerald);margin-bottom:3px;">ANCRÉ</div><div style="font-size:11.5px;line-height:1.3;">Relique qui survit<br/>entre les manches</div></div>
+            <div class="card dark" style="border-color:var(--purple);text-align:center;padding:9px 10px;"><div style="font-size:13px;font-weight:700;color:var(--purple);margin-bottom:3px;">SABOTAGE</div><div style="font-size:11.5px;line-height:1.3;">Vise l'adversaire ou<br/>protège l'Œil</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>OCULIS (Nom de code) • Concept TCG Cyclop × Rooftop</span><span class="num">7 / 10</span></div>
+    </section>
+
+    <!-- ==================== SLIDE 8 ==================== -->
+    <section class="slide" data-title="07 · Direction Artistique & Juice Hearthstone">
+      <div class="top-bar"></div>
+      <div class="slide-inner">
+        <div class="section-label">07 · Direction Artistique &amp; Game Feel</div>
+        <div class="slide-title">Fantasy chaleureuse &amp; animations explosives « à la Hearthstone »</div>
+
+        <div style="display:grid;grid-template-columns:1.62fr 1fr;gap:24px;flex:1;min-height:0;">
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="img-frame" style="height:408px;">
+              <img src="./assets/03_cartes_hearthstone.jpg" alt="Cartes Fantasy OCULIS" />
+            </div>
+            <div class="card alt" style="padding:12px 18px;">
+              <div style="font-size:11.5px;font-weight:700;letter-spacing:1.3px;color:var(--gold);margin-bottom:10px;">PALETTE MATIÈRES &amp; IRIS (LISIBLE PC &amp; MOBILE)</div>
+              <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:10px;text-align:center;">
+                <div><div style="height:26px;border-radius:5px;background:#2B1B14;border:1px solid rgba(255,255,255,0.5);margin-bottom:4px;"></div><div style="font-size:11px;color:var(--muted);">Acajou</div></div>
+                <div><div style="height:26px;border-radius:5px;background:#D4A24C;border:1px solid rgba(255,255,255,0.5);margin-bottom:4px;"></div><div style="font-size:11px;color:var(--muted);">Laiton</div></div>
+                <div><div style="height:26px;border-radius:5px;background:#F59E0B;border:1px solid rgba(255,255,255,0.5);margin-bottom:4px;"></div><div style="font-size:11px;color:var(--muted);">Ambre</div></div>
+                <div><div style="height:26px;border-radius:5px;background:#06B6D4;border:1px solid rgba(255,255,255,0.5);margin-bottom:4px;"></div><div style="font-size:11px;color:var(--muted);">Cyan</div></div>
+                <div><div style="height:26px;border-radius:5px;background:#EF4444;border:1px solid rgba(255,255,255,0.5);margin-bottom:4px;"></div><div style="font-size:11px;color:var(--muted);">Rubis</div></div>
+                <div><div style="height:26px;border-radius:5px;background:#10B981;border:1px solid rgba(255,255,255,0.5);margin-bottom:4px;"></div><div style="font-size:11px;color:var(--muted);">Émeraude</div></div>
+                <div><div style="height:26px;border-radius:5px;background:#A855F7;border:1px solid rgba(255,255,255,0.5);margin-bottom:4px;"></div><div style="font-size:11px;color:var(--muted);">Pourpre</div></div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+            <div class="card left-accent" style="--accent:var(--gold);padding:11px 16px;">
+              <div style="font-size:14px;font-weight:700;color:var(--gold);margin-bottom:3px;">1. Main éventail 3D</div>
+              <div style="font-size:12px;line-height:1.35;">Survol magnétique : la carte se lève, zoome avec tilt 3D, reflet brillant et bruit de parchemin.</div>
+            </div>
+            <div class="card left-accent" style="--accent:var(--amber);padding:11px 16px;">
+              <div style="font-size:14px;font-weight:700;color:var(--amber);margin-bottom:3px;">2. Slam &amp; Screen-Shake</div>
+              <div style="font-size:12px;line-height:1.35;">Traînée lumineuse → claquement sec sur le bois → secousse (4 px) + anneau de poussière + THUMP.</div>
+            </div>
+            <div class="card left-accent" style="--accent:var(--ruby);padding:11px 16px;">
+              <div style="font-size:14px;font-weight:700;color:var(--ruby);margin-bottom:3px;">3. Hit-Stop sur l'Œil (50 ms)</div>
+              <div style="font-size:12px;line-height:1.35;">Élan arrière → dash → micro-gel d'impact → flash blanc + dégâts géants rebondissants + grimace.</div>
+            </div>
+            <div class="card left-accent" style="--accent:var(--purple);padding:11px 16px;">
+              <div style="font-size:14px;font-weight:700;color:var(--purple);margin-bottom:3px;">4. Entrées Légendaires</div>
+              <div style="font-size:12px;line-height:1.35;">Mini-cinématique 1,2 s propre à chaque Légendaire (vortex, rayon orbital, jingle musical unique).</div>
+            </div>
+            <div class="card left-accent" style="--accent:var(--cyan);padding:11px 16px;">
+              <div style="font-size:14px;font-weight:700;color:var(--cyan);margin-bottom:3px;">5. Coins cliquables &amp; SFX</div>
+              <div style="font-size:12px;line-height:1.35;">Torches, gemmes et runes interactives sur les bords du plateau + sound design ultra tactile.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>OCULIS (Nom de code) • Concept TCG Cyclop × Rooftop</span><span class="num">8 / 10</span></div>
+    </section>
+
+    <!-- ==================== SLIDE 9 ==================== -->
+    <section class="slide" data-title="08 · Boosters 3D & Boucle Virale Rooftop">
+      <div class="top-bar"></div>
+      <div class="slide-inner">
+        <div class="section-label">08 · Boosters &amp; Acquisition</div>
+        <div class="slide-title">L'ouverture de boosters : le moteur viral pour attirer sur Rooftop</div>
+
+        <div style="display:grid;grid-template-columns:1.52fr 1fr;gap:24px;flex:1;min-height:0;">
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="img-frame" style="height:396px;">
+              <img src="./assets/04_booster_3d.jpg" alt="Ouverture de Booster 3D OCULIS" />
+            </div>
+            <div class="card alt" style="padding:13px 18px;">
+              <div style="font-size:11.5px;font-weight:700;letter-spacing:1.3px;color:var(--gold);margin-bottom:10px;">ÉCHELLE DES RARETÉS &amp; TEASING LUMINEUX</div>
+              <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;">
+                <div style="background:var(--dark-pill);border:1.5px solid #9CA3AF;color:#9CA3AF;border-radius:999px;padding:8px 0;text-align:center;font-size:12.5px;font-weight:700;">Commune</div>
+                <div style="background:var(--dark-pill);border:1.5px solid #38BDF8;color:#38BDF8;border-radius:999px;padding:8px 0;text-align:center;font-size:12.5px;font-weight:700;">Rare</div>
+                <div style="background:var(--dark-pill);border:1.5px solid #C084FC;color:#C084FC;border-radius:999px;padding:8px 0;text-align:center;font-size:12.5px;font-weight:700;">Épique</div>
+                <div style="background:var(--dark-pill);border:1.5px solid #FBBF24;color:#FBBF24;border-radius:999px;padding:8px 0;text-align:center;font-size:12.5px;font-weight:700;">LÉGENDAIRE</div>
+                <div style="background:var(--dark-pill);border:1.5px solid #F472B6;color:#F472B6;border-radius:999px;padding:8px 0;text-align:center;font-size:12.5px;font-weight:700;">Holo 3D</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+            <div class="card left-accent" style="--accent:var(--gold);flex:1;">
+              <div style="font-size:15.5px;font-weight:700;color:var(--gold);margin-bottom:10px;">1. Un rituel dopaminergique (6 s)</div>
+              <ul class="clean" style="--accent:var(--gold);">
+                <li style="font-size:13px;color:var(--ivory);">Paquet 3D connecté aux coffres 3D déjà présents sur Rooftop</li>
+                <li style="font-size:13px;color:var(--ivory);">Découpe tactile au doigt/souris + auras colorées de teasing</li>
+                <li style="font-size:13px;color:var(--ivory);">Explosion dorée, voix off « LÉGENDAIRE ! » &amp; Holo parallaxe 3D</li>
+              </ul>
+            </div>
+            <div class="card left-accent" style="--accent:var(--emerald);flex:1;">
+              <div style="font-size:15.5px;font-weight:700;color:var(--emerald);margin-bottom:10px;">2. Modèle 100 % F2P compétitif</div>
+              <ul class="clean" style="--accent:var(--emerald);">
+                <li style="font-size:13px;color:var(--ivory);">1 Booster gratuit / jour + quêtes de groupe en vocal</li>
+                <li style="font-size:13px;color:var(--ivory);">Recyclage des doublons en Poussière d'Iris (craft libre)</li>
+                <li style="font-size:13px;color:var(--ivory);">Boutique 100 % cosmétique : skins Petit Œil, plateaux, Holo</li>
+              </ul>
+            </div>
+            <div class="card left-accent" style="--accent:var(--cyan);flex:1;">
+              <div style="font-size:15.5px;font-weight:700;color:var(--cyan);margin-bottom:10px;">3. Boucle virale Rooftop &amp; X</div>
+              <ul class="clean" style="--accent:var(--cyan);">
+                <li style="font-size:13px;color:var(--ivory);">Pack Opening en live synchro devant son salon vocal !</li>
+                <li style="font-size:13px;color:var(--ivory);">Partage 1-clic d'un pull Légendaire dans le chat / sur X</li>
+                <li style="font-size:13px;color:var(--ivory);">Lien d'invitation = 1 Booster de bienvenue offert à l'ami</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>OCULIS (Nom de code) • Concept TCG Cyclop × Rooftop</span><span class="num">9 / 10</span></div>
+    </section>
+
+    <!-- ==================== SLIDE 10 ==================== -->
+    <section class="slide" data-title="09 · Feuille de Route & Sujets d'Échange">
+      <div class="top-bar"></div>
+      <div class="slide-inner">
+        <div class="section-label">09 · Feuille de Route &amp; Discussion</div>
+        <div class="slide-title">Plan de réalisation pragmatique &amp; questions pour l'équipe</div>
+
+        <div class="grid-3" style="margin-bottom:22px;">
+          <div class="card top-accent" style="--accent:var(--amber);">
+            <div style="font-size:12px;font-weight:700;letter-spacing:1.5px;color:var(--amber);margin-bottom:4px;">JALON 1</div>
+            <div style="font-family:var(--font-title);font-size:20px;font-weight:700;margin-bottom:12px;">Vertical Slice Jouable</div>
+            <ul class="clean" style="--accent:var(--amber);">
+              <li style="font-size:13.5px;">Simulateur d'ouverture de booster 3D (particules + SFX)</li>
+              <li style="font-size:13.5px;">Plateau Petit Œil animé + 3 phases + animations Hearthstone</li>
+              <li style="font-size:13.5px;">Set prototype de 25 cartes testable en navigateur</li>
+            </ul>
+          </div>
+          <div class="card top-accent" style="--accent:var(--cyan);">
+            <div style="font-size:12px;font-weight:700;letter-spacing:1.5px;color:var(--cyan);margin-bottom:4px;">JALON 2</div>
+            <div style="font-family:var(--font-title);font-size:20px;font-weight:700;margin-bottom:12px;">Multijoueur &amp; Rooftop</div>
+            <ul class="clean" style="--accent:var(--cyan);">
+              <li style="font-size:13.5px;">Temps réel 1v1 &amp; 2v2 (anti-lag Phase 2 côté serveur)</li>
+              <li style="font-size:13.5px;">Intégration onglet Jeux Rooftop + rejoindre vocal en 1 clic</li>
+              <li style="font-size:13.5px;">Connexion profil, inventaire coffres 3D &amp; partage chat</li>
+            </ul>
+          </div>
+          <div class="card top-accent" style="--accent:var(--purple);">
+            <div style="font-size:12px;font-weight:700;letter-spacing:1.5px;color:var(--purple);margin-bottom:4px;">JALON 3</div>
+            <div style="font-family:var(--font-title);font-size:20px;font-weight:700;margin-bottom:12px;">Saison 1 &amp; Rétention</div>
+            <ul class="clean" style="--accent:var(--purple);">
+              <li style="font-size:13.5px;">Set complet de 60–80 cartes &amp; Deckbuilder 20 cartes</li>
+              <li style="font-size:13.5px;">Booster quotidien, Poussière d'Iris &amp; classement</li>
+              <li style="font-size:13.5px;">Skins du Petit Œil, nouveaux plateaux &amp; cartes Holo</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card alt" style="border:1.5px solid var(--gold);flex:1;display:flex;flex-direction:column;justify-content:center;">
+          <div style="font-family:var(--font-title);font-size:18px;font-weight:700;color:var(--gold);margin-bottom:14px;">4 SUJETS À TRANCHER ENSEMBLE POUR LANCER LE PROTOTYPE</div>
+          <div class="grid-2" style="gap:14px;">
+            <div class="card dark" style="padding:12px 16px;">
+              <div style="font-size:13.5px;font-weight:700;color:var(--gold);margin-bottom:4px;">1. Nom du jeu</div>
+              <div style="font-size:12.5px;color:var(--ivory);">Valider OCULIS ou choisir un autre nom (EYELAND, BLINK!, CYCLOP...)</div>
+            </div>
+            <div class="card dark" style="padding:12px 16px;">
+              <div style="font-size:13.5px;font-weight:700;color:var(--gold);margin-bottom:4px;">2. Stack Rooftop</div>
+              <div style="font-size:12.5px;color:var(--ivory);">S'aligner sur l'architecture technique de Out 4 Blood / Werewolf</div>
+            </div>
+            <div class="card dark" style="padding:12px 16px;">
+              <div style="font-size:13.5px;font-weight:700;color:var(--gold);margin-bottom:4px;">3. Phase 2 Temps Réel</div>
+              <div style="font-size:12.5px;color:var(--ivory);">Calibrer le ressenti PC vs Mobile sur le Flash et la Cible Mouvante</div>
+            </div>
+            <div class="card dark" style="padding:12px 16px;">
+              <div style="font-size:13.5px;font-weight:700;color:var(--gold);margin-bottom:4px;">4. Scope du 1er test</div>
+              <div style="font-size:12.5px;color:var(--ivory);">Valider d'abord le plaisir Booster + 1v1 jouable en interne avant le 2v2</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>OCULIS (Nom de code) • Concept TCG Cyclop × Rooftop</span><span class="num">10 / 10</span></div>
+    </section>
+
+  </div>
+</div>
+
+<!-- Overview Modal -->
+<div id="overview">
+  <h2>Sommaire des 10 slides — Projet OCULIS</h2>
+  <div class="overview-grid" id="overview-grid"></div>
+</div>
+
+<!-- Bottom Navigation Bar -->
+<div id="controls">
+  <div class="ctrl-group">
+    <span class="brand-mini">PROJET OCULIS</span>
+    <button class="btn" id="btn-overview" title="Afficher toutes les slides (G)">☰ Slides</button>
+  </div>
+
+  <div class="ctrl-group">
+    <button class="btn" id="btn-prev" title="Slide précédente (←)">← Précédent</button>
+    <span id="slide-counter">1 / 10</span>
+    <button class="btn primary" id="btn-next" title="Slide suivante (→ / Espace)">Suivant →</button>
+  </div>
+
+  <div class="ctrl-group">
+    <div id="progress-dots"></div>
+    <button class="btn hide-sm" id="btn-pdf" title="Imprimer / Exporter en PDF">PDF</button>
+    <button class="btn" id="btn-fs" title="Plein écran (F)">⛶</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const viewport = document.getElementById('deck-viewport');
+  const stage = document.getElementById('stage');
+  const counter = document.getElementById('slide-counter');
+  const dotsWrap = document.getElementById('progress-dots');
+  const overview = document.getElementById('overview');
+  const overviewGrid = document.getElementById('overview-grid');
+  let current = 0;
+
+  // Build dots & overview items
+  slides.forEach((s, idx) => {
+    const dot = document.createElement('button');
+    dot.className = 'dot' + (idx === 0 ? ' active' : '');
+    dot.title = s.dataset.title || ('Slide ' + (idx + 1));
+    dot.onclick = () => go(idx);
+    dotsWrap.appendChild(dot);
+
+    const ov = document.createElement('div');
+    ov.className = 'ov-item' + (idx === 0 ? ' active' : '');
+    ov.innerHTML = '<div class="ov-num">SLIDE ' + (idx + 1) + ' / ' + slides.length + '</div><div class="ov-title">' + (s.dataset.title || '') + '</div>';
+    ov.onclick = () => { go(idx); toggleOverview(false); };
+    overviewGrid.appendChild(ov);
+  });
+
+  function updateScale() {
+    const availW = stage.clientWidth - 24;
+    const availH = stage.clientHeight - 24;
+    const scale = Math.min(availW / 1280, availH / 720, 1.35);
+    viewport.style.transform = 'scale(' + Math.max(scale, 0.2) + ')';
+  }
+
+  function go(index) {
+    current = Math.max(0, Math.min(slides.length - 1, index));
+    slides.forEach((s, i) => s.classList.toggle('active', i === current));
+    counter.textContent = (current + 1) + ' / ' + slides.length;
+    Array.from(dotsWrap.children).forEach((d, i) => d.classList.toggle('active', i === current));
+    Array.from(overviewGrid.children).forEach((o, i) => o.classList.toggle('active', i === current));
+    window.location.hash = 'slide-' + (current + 1);
+  }
+
+  function toggleOverview(force) {
+    const next = typeof force === 'boolean' ? force : !overview.classList.contains('open');
+    overview.classList.toggle('open', next);
+  }
+
+  document.getElementById('btn-prev').onclick = () => go(current - 1);
+  document.getElementById('btn-next').onclick = () => go(current + 1);
+  document.getElementById('btn-overview').onclick = () => toggleOverview();
+  document.getElementById('btn-pdf').onclick = () => window.print();
+  document.getElementById('btn-fs').onclick = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else document.exitFullscreen().catch(() => {});
+  };
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(current + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(current - 1); }
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(slides.length - 1);
+    else if (e.key === 'g' || e.key === 'G') toggleOverview();
+    else if (e.key === 'Escape') toggleOverview(false);
+    else if (e.key === 'f' || e.key === 'F') document.getElementById('btn-fs').click();
+  });
+
+  // Touch swipe for mobile
+  let touchX = null;
+  stage.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+  stage.addEventListener('touchend', (e) => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 45) go(dx < 0 ? current + 1 : current - 1);
+    touchX = null;
+  }, { passive: true });
+
+  // Hash navigation
+  const match = window.location.hash.match(/^#slide-(\d+)$/);
+  if (match) go(parseInt(match[1], 10) - 1);
+
+  window.addEventListener('resize', updateScale);
+  updateScale();
+})();
+</script>
+</body>
+</html>
